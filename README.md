@@ -1,79 +1,99 @@
-# PhysEng Harness
+**Harness commit** `c86fcca79d0db57ebebb59be8e686ecfbfbfe4f9`
 
-A tool-using agent for [Physical-Engineering’s Last Exam](https://www.kaggle.com/competitions/physical-engineerings-last-exam). The submitted configuration names **Google Gemini 4 Neon**. The archived development runs used **DeepSeek V4.1 Flash**. They measure earlier versions, and are local evidence only.
+[Repository and reproduction steps](https://github.com/whycantiusemyname/physeng-harness-ple/tree/c86fcca79d0db57ebebb59be8e686ecfbfbfe4f9)
 
-## Run the entry
+# Which pairs did we check? A blind spot in MEP routing
 
-Use a Linux x86-64 machine with Git, a local Docker daemon, uv and network access during the build. Keep this checkout at `../entry`, alongside the [official PLE kit](https://github.com/google-research/ple). Use the exact commit named in the Writeup. The kit creates a Python 3.12 environment under `/opt/harness` using the 32 pins in `requirements.txt`. To re-resolve for a future release, use `uv pip compile --python-version 3.12 --python-platform x86_64-unknown-linux-gnu requirements.in` in a separate development copy.
+**A generator reported zero clashes after testing 2,952 pairs. Adding just 153 omitted pairs exposed 16 overlaps.** All 16 involved members of the same service. The agent had checked routes against the building and left out route-to-route comparisons.
 
-```bash
-git clone https://github.com/google-research/ple.git ple
-cd ple
-git checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
-uv run python -m kit validate ../entry
-uv run python -m kit artifacts ../entry
-uv run python -m kit build ../entry --rebuild
-```
+Ask “Which objects were eligible for comparison?” A second agent can repeat the same oversight. Our reviewer now asks for exported geometry and evidence of coverage.
 
-With an authorized [Google model proxy](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3/kit/model_proxy), export `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` outside the checkout. Run `uv run python -m kit check ../entry --cancel-test`. Google provides evaluation access to finalists. No API keys are bundled.
+## The failure behind two zeros
 
-For the [organizer’s local-model route](https://www.kaggle.com/competitions/physical-engineerings-last-exam/discussion/771070), follow [the kit guide](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/docs/local-models.md). Make a separate clone for development. In that clone only, replace the `model_api` line with the following configuration.
+In a data hall, pipes and cable carriers must connect the right equipment without occupying the same space. Both mechanical, electrical and plumbing (MEP) tasks required a Python generator. Checking the script alone can miss conflicts in its exported Industry Foundation Classes (IFC) solids.
 
-```yaml
-model_api: openai-compatible/Qwen3-1.7B-Q4_K_M
-model_base_url: https://llm.example.org/v1
-```
+The first attempt logged 242 events. The evaluator found 46,406 clashes and failed connectivity. A later attempt restored connectivity in 194 events. Routed length grew from 225.46 to 231.20 m and the reported violation fraction fell from 63.27% to 0.36%. The evaluator still found 16 clashes. Both attempts earned **zero**.
 
-Commit this change locally. Set `MODEL_API_KEY` to the key of a private, authenticated llama.cpp server with the same alias, reachable from Docker. Use [llama.cpp b13759](https://github.com/ggml-org/llama.cpp/releases/tag/b13759) with [the GGUF weights](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/d7f544eead698dbd1f15126ef60b45a1e1933222), `-t 1 -tb 1 -np 1 -c 6144 -b 256 -ub 128 -fa on -ctk q8_0 -ctv q8_0 --cache-ram 0 --fit off --jinja --chat-template-kwargs '{"enable_thinking":false}' --temp 0 --seed 29`. Use the local override below. The example URL in the file is unused. Validate the original Neon tree and its artifacts again after the local check.
+The revised generator’s clash loop iterates over route segments and a fixed list of background objects. Its report is correct for that loop. In the offset variant the generator considers a broader list, then skips equal group labels. Seven calls to the deliverable audit and 37 reviewer model calls ended with a PASS line. The local evaluator recorded 64 clashes and zero reward.
 
-```bash
-uv run python -m kit check ../local-check --model-base-url http://127.0.0.1:18093/v1 --cancel-test
-uv run python -m kit validate ../entry
-uv run python -m kit artifacts ../entry
-```
+### Change one decision
 
-The local configuration cannot receive the kit’s sponsored-model readiness flag. A passing integration check measures connectivity, protocol and file delivery. It does not measure engineering quality.
+We replayed both unchanged, hash-identified generators in fresh environments with networking disabled. For each we kept the solids and the author’s test fixed. Two enclosing boxes must overlap by more than 2 mm on every axis. We changed only the set of pairs.
 
-## Architecture and limits
+| Test | Original comparisons | Extra comparisons | Box hits before → after | Same pairs on reopening IFC | Archived evaluator count |
+|---|---:|---:|---:|---:|---:|
+| Routing | 2,952 | 153 | 0 → 16 | 16 | 16 |
+| Offset | 62,192 | 52,289 | 0 → 45 | 45 | 64 |
 
-The kit starts `serve.py` on the assigned WebSocket port. `taskbridge.py` speaks the evaluator protocol. `harness.py` manages the worker, scoped subproblems, export checks and a fresh reviewer context, all on the declared model. `ple_harness/tools/` includes drawing crops, clause search, calculations, and checks on generated IFC geometry. Inspection records the tested population, missing geometry and pair limits. Intersections are review candidates. Engineering use requires an independent review by a qualified professional.
+We compared all 18 segments in routing. For offset we assigned distinct labels to box copies. An independent reader enumerated all pairs on reopened IFC solids in world coordinates, matching by entity ID in routing and unique name in offset. A repeat reproduced the aggregates byte for byte.
 
-A model generates sibling tool calls before seeing their results. When a workspace call is followed by a file write in the same response, we defer that write and the remaining operations, return the observed data and request a new turn. This prevents saving a guessed value before the model sees it. Tasks with less than 15 minutes use a shorter prompt and retain shell, file, visual and MCP access.
+![Figure 4. Pair selection changes the self-check on both historical exports.](media/fig4_pair_intervention.png)
 
-The setup targets two CPUs, 4 GB of RAM, a read-only installation and six hours per task. The worker can take up to 400 turns. Explicit planning is off. A separate review round runs when the time budget permits. Agents share an input-plus-output ledger, with delivery guidance near 80 million tokens and a reserve below the 100 million limit. There is no training step, external search, model weight or custom gateway in the entry.
+This isolates a reporting failure without regrading. The first count agrees with the evaluator. Its pair identities are unknown. The second count differs. Treating 45/64 as recall would assume the same objects, exclusions and tolerances. A separate 5 mm mesh diagnostic returned six and 32 candidates. Even a full-credit site model had one box overlap and zero mesh hits. Automatically moving every flagged object could break an intended connection.
 
-## Reading the evidence
+## What an engineering review adds
 
-`artifacts/` contains the original exported files and final replies for 17 public tasks. The earlier harness revisions ran through the official `eval/run.py` on dataset revision `9ca4de831267dd81750f958c6c6c58df6407104b`. DeepSeek V4.1 Flash also served as local judge when required. The selected run for each task is the last usable enhanced run in logged order, including both completed zero scores. The 12 other tasks are absent. Four World builds failed and eight were unattempted. Missing tasks contribute zero in a 29-task mean. The original manifest intentionally retains the earlier harness and model metadata, so the kit warns about source changes and missing tasks.
+A licensed engineer coordinating these services would first establish the applicable drawings, revisions, shared origin and units. Then the team would agree which systems to compare, how to handle intradiscipline conflicts and what clearances matter. [Penn State’s system and trade check matrix](https://www.opp.psu.edu/sites/opp/files/2024-09/psu-opp-bim-user-guide.pdf#page=29) and [NATSPEC coordination guide](https://bim.natspec.org/images/NATSPEC_Documents/NATSPEC_National_BIM_Guide_Appendix_C_-_BIM-use--enabler-descriptions_2022-10_Web.pdf#page=27) inform this comparison. This work has no professional sign-off.
 
-Use the [official evaluator instructions](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/eval/README.md) to obtain the gated inputs and configure a judge separately. Run `uv run python eval/run.py --artifacts ../entry` for a fresh grading pass in an appropriate environment. Model judgments can vary. To generate new outputs with `uv run python eval/run.py ../local-check` use a disposable development clone and the documented local model override. It updates the clone’s output folder. Keep the submitted snapshot unchanged.
+A branch meeting a main can intentionally share an endpoint. A reviewer would trace both systems, inspect a section through the joint, check clearance and insulation, assign corrections and rerun clash and connectivity checks. The agent checked connectivity but accepted a blanket exclusion before asking what each contact represented.
 
-The table gives the producing staging commit, local reward and reported tokens for each reviewed output. The original staging commits identify historical runs and are not branches in this repository. Input includes cache reads. At [locked Neon rates](https://www.kaggle.com/competitions/physical-engineerings-last-exam/discussion/761530), the estimated USD cost per row is `(3 × (input − cached) + 0.15 × cached + 15 × output) / 1,000,000`. It excludes judge usage and unreported retries. Actual billing and sponsor usage can differ.
+### Current design
 
-| Task | Producing revision | Reward | Input | Cached | Output | Proxy USD |
-|---|---|---:|---:|---:|---:|---:|
-| data-hall-mep-routing | `2553ca831f0606052d1b17a132eff9bae251a9c4` | 0.000000 | 16992018 | 16652160 | 292376 | 7.903038 |
-| fire-test-validation-memo | `2553ca831f0606052d1b17a132eff9bae251a9c4` | 0.596154 | 14518294 | 13930880 | 131802 | 5.828904 |
-| data-hall-mep-routing-offset | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.000000 | 32256760 | 31182336 | 369679 | 13.445807 |
-| eor-review-corrections | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.338039 | 40914818 | 39905536 | 253832 | 12.821156 |
-| foundation-strategy | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.548699 | 51059421 | 49831424 | 254892 | 14.982085 |
-| landscape-sheet-revision | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.636364 | 24923626 | 23959168 | 178199 | 9.160234 |
-| data-center-site-model | `2553ca831f0606052d1b17a132eff9bae251a9c4` | 1.000000 | 5473156 | 5263232 | 399234 | 7.407767 |
-| frame-extension-method | `8cfef6dae2f3bd0e5d50202d08f9d13eb2547160` | 0.369000 | 17020492 | 16577920 | 202965 | 6.858879 |
-| mv-conveyance-study | `8cfef6dae2f3bd0e5d50202d08f9d13eb2547160` | 0.303410 | 24713245 | 24110464 | 218523 | 8.702758 |
-| data-hall-device-takeoff | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.173913 | 46767909 | 45114368 | 272040 | 15.808378 |
-| division-26-specifications | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.242328 | 53730123 | 52758784 | 232046 | 14.308525 |
-| heat-rejection-life-cycle-cost | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.371429 | 28818762 | 28250752 | 235250 | 9.470393 |
-| cooling-water-flush-plan | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.311111 | 21201905 | 20432640 | 248677 | 9.102846 |
-| wind-diaphragm-shear | `e16340a4df87f1cd07c404f152fc667d43d88094` | 0.230159 | 33269898 | 32490368 | 255510 | 11.044795 |
-| seismic-diaphragm-shear | `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | 0.282353 | 38991205 | 37623680 | 353270 | 15.045177 |
-| roof-deck-design | `8cfef6dae2f3bd0e5d50202d08f9d13eb2547160` | 0.269048 | 44056850 | 42880768 | 412201 | 16.143376 |
-| lv-cable-sizing | `a0d55ddd17745f3013ea980992c94da390612fc6` | 0.883368 | 36716121 | 35737600 | 286069 | 12.587238 |
+![Figure 1. Worker, export inspection, review and bounded repair.](media/fig1_architecture.png)
 
-Across 17 tasks, mean reward was **0.385610** and the estimated total was **USD 190.621356**. Giving all missing tasks zero yields **0.226047**. Both figures use the same 17 measured outcomes.
+The worker inventories tools and files, reads drawings and tables, computes in Python and writes early. For generated geometry it is instructed to run its final program in scratch space. The inspection tool follows [IFC placements](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2/HTML/schema/ifcgeometricconstraintresource/lexical/ifclocalplacement.htm), measures in metres and reports product counts, omitted geometry, pair limits and example IDs. The audit reopens the files and checks source and export hashes. This can reveal later edits. It cannot establish which program produced a file.
 
-## Licenses and credits
+The same model reviews in a fresh context. A PASS on a detected generator with missing or unresolved evidence prompts one bounded follow-up when time permits. The harness preserves partial work. A broad-phase screen highlights candidates for inspection and never rewrites routes on its own.
 
-Copyright 2026 PhysEng Harness contributors. Original software is under [Apache-2.0](LICENSE). Original documentation and the accompanying Writeup and illustrations are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Give credit, link the revision and license, and mark changes. The unmodified [sample bridge](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/sample_submissions/taskbridge.py) is copyright 2026 Google LLC, Apache-2.0. Dependencies are installed separately under their own terms, including [pypdfium2 and PDFium](https://pypi.org/project/pypdfium2/#licensing).
+On 144 analytically labelled box pairs the 5 mm box test missed 16 intersections and raised 60 false alarms. The final filter made no errors on these ideal prisms. We then tested 1,024 independently rotated pairs against polygon intersection plus vertical overlap. The 5 mm axis test missed three intersections and flagged 203 clear pairs. At 1 µm it missed none but flagged 210. Diagonal projections reduced false alarms to 103. Adding convex plan outlines reduced them to 31. All 31 had concave sections. **Neither filter removed a candidate on the four real exports.** We retained the warning even when the simple synthetic cases looked solved.
 
-The evaluated outputs respond to [Google’s PLE development tasks](https://huggingface.co/datasets/google/physical-engineerings-last-exam) and contain agent calculations and proposed designs. They are examples for evaluation. The authors claim no rights to third-party material. Obtain task environments and graders separately under the dataset terms and [competition rules](https://www.kaggle.com/competitions/physical-engineerings-last-exam/rules).
+![Figure 5. Synthetic control, including residual errors on concave profiles.](media/fig5_geometry_controls.png)
+
+## What changed across models?
+
+The primary series keeps the latest usable enhanced DeepSeek V4.1 Flash result per task. The two other model families each have only two probes. Cells give local reward / millions of input plus output tokens. † marks graded output after an abnormal exit.
+
+| Task | DeepSeek V4.1 Flash | GLM 5.3 Flash | Kimi K3.1 Pro |
+|---|---:|---:|---:|
+| Site model | 1.000 / 5.87 | 0.000 / 0.92 † | — |
+| Low-voltage cable sizing | 0.883 / 37.00 | 0.308 / 71.27 | — |
+| Wind shear | 0.230 / 33.53 | — | 0.235 / 15.06 |
+| Fire test memo | 0.596 / 14.65 | — | 0.865 / 4.20 † |
+
+Kimi reached a similar wind result with fewer than half the tokens. GLM used nearly twice as many on cable sizing and scored lower. The sparse probes and differing revisions prevent a general claim about model transfer. The target is `google-cloud/gemini-4-neon`. No score here was obtained with Neon.
+
+For cable sizing, all three archived runs parsed and the drawing-to-schedule agreement was 100%. The register’s recall across all entries was 77% (DeepSeek baseline), 89% (GLM enhanced) and 100% (DeepSeek enhanced). Their hard-pass rates were 0%, 0% and 100%. A consistent set of files can still omit requirements. This is a reason to test completeness separately from cross-file agreement. It does not isolate the model effect.
+
+## Where did the budget go?
+
+![Figure 2. Four matched comparisons overlaid on the 17 historical results.](media/fig2_score_vs_cost.png)
+
+The baseline disabled preflight, domain tools, vision, subtasks, independent review and the deliverable audit. Separate planning was off in both arms. On four common tasks the mean reward rose from 0.306 to 0.677 as repriced mean cost went from USD 5.64 to 9.22. There were two gains and two losses. Remove the site model and the mean gain falls from 0.372 to 0.162. Remove cable sizing too and it becomes –0.050. These single runs use different code revisions. Only the pair-list and synthetic experiments isolate one change at a time.
+
+The clearest local plateau was wind shear. An earlier pilot earned 0.222 with 17.0M tokens. The enhanced run earned 0.230 with 33.5M. Neither cleared the hard checks. In routing, 17.3M and 36.8M tokens both bought zero reward. Neither task establishes a universal stopping budget.
+
+We repriced reported usage at the [locked Neon rates](https://www.kaggle.com/competitions/physical-engineerings-last-exam/discussion/761530). With input I including cache reads C, and output O, all in millions, the proxy in USD is `3(I−C) + 0.15C + 15O`. Across 17 runs, 97.23% of input was cached. The proxy totals USD 190.62, or 11.21 per task. With no cache discount it would be 97.84 per task. This excludes judges and unreported retries. Tokenization and cache reuse can change on Neon.
+
+Review consumed 594 of 3,106 metered calls and USD 24.85 of that proxy. Four PASS lines accompanied scores below 0.4. Our priority is to buy new evidence before more review turns. All roles now share a budget. We prompt delivery around 80M tokens and decline requests projected to exceed 98M, leaving margin below the 100M cap.
+
+## Coverage and reproducibility
+
+![Figure 3. All 29 outcomes. A missing task has no observed score.](media/fig3_failure_breakdown.png)
+
+The selected 17 averaged **0.3856**. Seven of ten tasks reporting a hard-pass rate reported zero, even though all seven earned partial credit. Mechanical was weakest among measured tasks (0.256 across five). Perfecting just the two MEP zeros would add at most 2/29, or 0.069, to a 29-task mean. That is a ceiling. Four World builds failed during package installation and eight World tasks were unattempted. Counting all twelve as zero yields **0.2260**. These local results carry no leaderboard rank.
+
+The December runs used the official local evaluator and personal OpenCode Go access. DeepSeek V4.1 Flash was also configured as judge where applicable. Twelve selected tasks use checks, three combine checks and judging, and two use rubrics. The 17 attempts lasted 1,410 to 7,386 seconds each. The README maps original staging commits and token counts to each output. `artifacts/manifest.json` retains the kit’s trial records. The kit warns about missing tasks and changed code.
+
+| Staging commit | Outputs retained |
+|---|---|
+| `e16340a4df87f1cd07c404f152fc667d43d88094` | Wind |
+| `a0d55ddd17745f3013ea980992c94da390612fc6` | LV cable |
+| `2553ca831f0606052d1b17a132eff9bae251a9c4` | Site, fire memo, MEP routing |
+| `8cfef6dae2f3bd0e5d50202d08f9d13eb2547160` | Roof, frame, MV conveyance |
+| `2b2156f983a0498e35901beb0cf6ab3bb181dd3a` | Seismic, takeoff, Division 26, heat, water, landscape, review corrections, foundation, MEP offset |
+
+The [organizers’ local check](https://www.kaggle.com/competitions/physical-engineerings-last-exam/discussion/771070) exposed a different failure. We used Docker and llama.cpp b13759 with Qwen3-1.7B Q4_K_M on a shared 16 GB machine. First, tool discovery succeeded but inference timed out. Shortening the prompt for tasks under 15 minutes gave the model time to call a Model Context Protocol (MCP) tool. It wrote a guessed value in the same turn. Both checks returned exit code zero despite warnings. We now defer such writes until the model sees the result. Six-hour tasks retain the full tool set. We also moved PDF rendering to PDFium.
+
+In a separate clone, only the model setting and endpoint changed. Build, model access, WebSocket startup, file delivery, MCP and cancellation all passed. The submitted Neon tree passed validation, artifact checks with the warnings above and a fresh Docker build. These are integration checks. We have no measured reward gain for the final changes.
+
+Original text and illustrations © 2026 PhysEng Harness contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
