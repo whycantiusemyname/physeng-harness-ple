@@ -1,0 +1,24 @@
+# Copyright 2026 PhysEng-Harness Contributors
+# Licensed under the Apache License, Version 2.0
+
+name: physeng-harness
+model_api: google-cloud/gemini-4-neon
+install: >-
+  uv venv --python 3.12 /opt/harness/venv
+  && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
+serve: /opt/harness/venv/bin/python {src}/serve.py
+env:
+  ENABLE_PREFLIGHT: "1"
+  ENABLE_PLANNER: "0"
+  ENABLE_DOMAIN_TOOLS: "1"
+  ENABLE_VISION: "1"
+  ENABLE_SUBTASKS: "1"
+  ENABLE_VERIFIER: "1"
+  ENABLE_DELIVERABLE_GATE: "1"
+  MAX_VERIFY_ROUNDS: "1"
+  COMPACT_AT_TOKENS: "750000"
+  MAX_OUTPUT_TOKENS: "32000"
+  HTTP_TIMEOUT_SEC: "1800"
+  MAX_TURNS_WORKER: "400"
+  REASONING_EFFORT: "auto"
+  LOG_LEVEL: "info"
